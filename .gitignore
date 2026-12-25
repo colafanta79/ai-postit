@@ -1,0 +1,3 @@
+tools/pwsh/
+*.tgz
+__pycache__/

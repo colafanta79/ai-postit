@@ -1,0 +1,121 @@
+/* AI 포스트잇 — 기존 포스트잇 보드 디자인을 그대로 옮긴 단독 보드 */
+@font-face{font-family:'Gowun Dodum';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/GowunDodum-kr.woff') format('woff')}
+@font-face{font-family:'Gaegu';font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/Gaegu-Bold-kr.woff') format('woff')}
+@font-face{font-family:'Black Han Sans';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/BlackHanSans-kr.woff') format('woff')}
+@font-face{font-family:'Jua';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/Jua-kr.woff') format('woff')}
+:root,html[data-theme="light"]{
+  --bg:#f4f1ea; --surface:#fbf9f5; --surface2:#ffffff;
+  --line:#e3ddd1; --line2:#d6cfc1;
+  --text:#3a3631; --text2:#5f594f; --muted:#8a8275;
+  --accent:#6f8463; --accent-text:#ffffff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif;
+  background:var(--surface); color:var(--text);
+  display:flex; flex-direction:column; font-size:15px; line-height:1.6; overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.pane.board{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
+.boardHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 18px 10px;flex-shrink:0;flex-wrap:wrap}
+.boardTitle{display:flex;align-items:baseline;gap:8px}
+.boardTitle b{font-family:'Black Han Sans','Malgun Gothic',sans-serif;font-weight:400;letter-spacing:.04em;font-size:20px;transform:skewX(-5deg);display:inline-block;color:#c81e1e}
+.boardTitle span{font-size:12.5px;color:var(--muted)}
+.filters{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.filters button{border:none;background:var(--surface2);color:var(--text2);padding:4px 10px;cursor:pointer;font:inherit;font-size:12.5px}
+.filters button.on{background:var(--accent);color:var(--accent-text);font-weight:700}
+.boardAdd{display:flex;gap:6px;padding:0 18px 12px;flex-shrink:0;flex-wrap:wrap}
+.boardAdd input{flex:1;min-width:0;border:1px solid var(--line2);background:var(--surface2);color:var(--text);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;outline:none}
+.boardAdd input:focus{border-color:var(--accent)}
+.boardAdd button{border:1px solid var(--line2);background:var(--surface2);color:var(--text2);border-radius:10px;padding:0 14px;cursor:pointer;font-size:13.5px}
+.boardAdd button:hover{background:var(--bg)}
+#postitIn{flex:1 1 100%}
+#postitDue{flex:1 1 118px;width:118px;font-size:12.5px;padding:8px 9px}
+#postits{flex:1;overflow-y:auto;padding:8px 18px 18px;display:block;scrollbar-width:thin}
+.boardEmpty{color:var(--muted);font-size:13.5px;padding:18px 4px;line-height:1.6}
+.boardFoot{flex-shrink:0;display:flex;justify-content:space-between;gap:8px;padding:6px 18px 8px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+#connState.bad{color:#b91c1c}
+
+.pgroupA{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pgroupB{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.pgroupDone{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pgroupLabel{grid-column:1/-1;font-size:12px;color:var(--muted);letter-spacing:.02em;margin:2px 2px -4px}
+@media (max-width:380px){.pgroupA,.pgroupB,.pgroupDone{grid-template-columns:1fr}}
+
+.postit{position:relative;border-radius:3px;display:flex;flex-direction:column;gap:4px;
+  --note-ink:#3f3a2c;
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,rgba(90,120,170,.13) 31px,rgba(90,120,170,.13) 32px);
+  background-position:0 50px;
+  box-shadow:0 6px 14px rgba(80,65,40,.13),0 1px 3px rgba(80,65,40,.10);
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+.postit::before{content:"";position:absolute;top:-8px;left:50%;width:46px;height:14px;transform:translateX(-50%) rotate(-2deg);background:rgba(255,255,255,.5);border:1px solid rgba(120,100,70,.08)}
+.postit::after{content:"";position:absolute;right:0;bottom:0;width:22px;height:22px;
+  background:linear-gradient(135deg,rgba(0,0,0,.07) 0 50%,rgba(255,255,255,.75) 50% 100%);
+  border-top-left-radius:4px;box-shadow:-1px -1px 2px rgba(80,65,40,.12);
+  clip-path:polygon(0 0,100% 0,0 100%);}
+.postit:nth-child(odd){transform:rotate(-.5deg)}
+.postit:nth-child(even){transform:rotate(.4deg)}
+.postit:hover{transform:rotate(0deg) translateY(-1px);box-shadow:0 9px 18px rgba(80,65,40,.16),0 2px 4px rgba(80,65,40,.10)}
+.postit.yellow{background-color:#fdf3b8;color:#4a4226}
+.postit.apricot{background-color:#fde0cc;color:#54392a}
+.postit.mint{background-color:#dcf1e1;color:#2f4a38}
+
+.phead{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-wrap:wrap}
+.pname{font-weight:700}
+.ptime{margin-left:auto;opacity:.7;font-size:11.5px;white-space:nowrap}
+.ptext{cursor:text;flex:1;display:flex;flex-direction:column;gap:4px;padding-top:2px;white-space:pre-wrap;word-break:break-word}
+.ptitle{font-family:'Jua','Gaegu','Gowun Dodum',"Malgun Gothic",sans-serif;font-weight:400;font-size:22px;line-height:1.35;letter-spacing:.01em;word-break:keep-all;overflow-wrap:anywhere}
+.psub{font-family:'Gowun Dodum','Gaegu',"Malgun Gothic",sans-serif;font-size:15px;line-height:1.5;opacity:.78;word-break:keep-all;overflow-wrap:anywhere}
+.postit mark.hl{background:linear-gradient(transparent 18%,rgba(255,214,64,.62) 18%,rgba(255,214,64,.62) 92%,transparent 92%);color:inherit;border-radius:4px;padding:0 3px}
+.postit.apricot mark.hl{background:linear-gradient(transparent 18%,rgba(255,150,120,.45) 18%,rgba(255,150,120,.45) 92%,transparent 92%)}
+.postit.mint mark.hl{background:linear-gradient(transparent 18%,rgba(255,226,92,.7) 18%,rgba(255,226,92,.7) 92%,transparent 92%)}
+.postit .ul{text-decoration:none;box-shadow:inset 0 -.16em 0 rgba(214,92,72,.45);padding-bottom:1px}
+.pfoot{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:nowrap}
+.ptag{margin-right:auto;font-size:10.5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0}
+.pdone{border:1px solid rgba(90,75,50,.25);background:rgba(255,255,255,.45);color:inherit;border-radius:8px;padding:2px 6px;font-size:11.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.pdone:hover{background:rgba(255,255,255,.75)}
+.pdone:disabled{opacity:.5;cursor:default}
+
+/* A급 / B급 */
+.postit.gradeA{padding:12px 10px 9px;min-height:110px;gap:5px}
+.postit.gradeA.yellow{background-color:#fdec8f}
+.postit.gradeA.apricot{background-color:#fcd3b8}
+.postit.gradeA.mint{background-color:#cdecd6}
+.postit.gradeA .ptitle{font-size:21px;line-height:1.32;letter-spacing:.005em}
+.postit.gradeA .psub{font-size:13.5px}
+.postit.gradeA{border:2px solid rgba(31,27,23,.82);box-shadow:3px 4px 0 rgba(31,27,23,.16),0 6px 14px rgba(80,65,40,.12)}
+.postit.gradeB{padding:11px 12px 9px;min-height:0;gap:4px;box-shadow:0 3px 8px rgba(80,65,40,.10),0 1px 2px rgba(80,65,40,.08)}
+.postit.gradeB .ptitle{font-family:'Gaegu','Jua','Gowun Dodum',"Malgun Gothic",sans-serif;font-weight:700;font-size:16.5px}
+.postit.gradeB .psub{font-size:13px}
+.postit.gradeB.yellow,.postit.gradeB.apricot{background-color:#f8f3e3}
+.postit.gradeB.mint{background-color:#e6f2e8}
+.postit.gradeB .phead{font-size:11.5px}
+.postit.gradeB .pdone{font-size:11.5px;padding:2px 7px}
+.postit.gradeB::after{width:15px;height:15px}
+.postit.gradeB{border:1.5px solid rgba(37,99,235,.55)}
+.gbadge{font-family:'Black Han Sans','Malgun Gothic',sans-serif;font-weight:400;font-style:italic;line-height:1;border:2px solid #1f1b17;border-radius:5px;opacity:1;color:#fff;box-shadow:1.5px 1.5px 0 rgba(31,27,23,.85);transform:rotate(-6deg);display:inline-block}
+.postit.gradeA .gbadge{background:#c81e1e;font-size:19px;padding:2px 8px 3px}
+.postit.gradeB .gbadge{background:#2563eb;font-size:14px;border-width:1.5px;padding:1px 6px 2px;box-shadow:1px 1px 0 rgba(31,27,23,.8)}
+.duebadge{font-family:'Jua','Malgun Gothic',sans-serif;font-size:12.5px;line-height:1.2;padding:2px 7px;border:1.5px solid #c81e1e;color:#b91c1c;border-radius:4px;background:rgba(255,255,255,.55);transform:rotate(2deg);white-space:nowrap;letter-spacing:.01em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.postit.gradeB .duebadge{font-size:11.5px;border-color:#2563eb;color:#1d4ed8;padding:1px 6px}
+.postit.isDone{opacity:.62;filter:grayscale(.35)}
+.postit.isDone .ptitle{text-decoration:line-through;text-decoration-thickness:1.5px}
+
+/* 편집 */
+.pedit{border:none;background:transparent;resize:vertical;outline:none;width:100%;min-height:84px;color:inherit;font-family:'Gaegu','Gowun Dodum',"Malgun Gothic",sans-serif;font-size:18px;font-weight:700;line-height:1.4;padding:2px 0}
+.petools{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.petools .pdone{font-size:12px;padding:3px 8px}
+.petools .save{background:rgba(255,255,255,.8);font-weight:700}
+.dueIn{border:1px solid rgba(90,75,50,.3);background:rgba(255,255,255,.75);border-radius:7px;padding:2px 7px;font:inherit;font-size:12.5px;width:110px;color:inherit;outline:none}
+.gradePick{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden;flex-shrink:0}
+.gradePick button{border:none;background:var(--surface2);color:var(--text2);padding:0 9px;cursor:pointer;font:inherit;font-size:12.5px;height:100%;min-height:32px;border-radius:0}
+.gradePick button.on{background:var(--accent);color:var(--accent-text);font-weight:700}
+.petools .gradePick button{min-height:24px;font-size:11.5px}
+
+/* v2: 기한 지남 / 오늘 마감 표시 */
+.duebadge.today{background:#c81e1e;color:#fff;border-color:#c81e1e;font-weight:700}
+.duebadge.overdue{background:#7f1d1d;color:#fff;border-color:#7f1d1d;font-weight:700}
+.postit.gradeB .duebadge.today,.postit.gradeB .duebadge.overdue{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.postit.gradeB .duebadge.overdue{background:#1e3a8a;border-color:#1e3a8a}

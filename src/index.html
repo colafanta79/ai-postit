@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f1ea">
+<title>AI 포스트잇</title>
+<link rel="icon" href="/postit.ico">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<aside class="pane board" id="board">
+  <div class="boardHead">
+    <div class="boardTitle"><b>AI 포스트잇</b><span id="boardCount"></span></div>
+    <div class="filters" id="filters" role="tablist" aria-label="보기 선택">
+      <button type="button" data-f="all" class="on">전체</button>
+      <button type="button" data-f="A">A급</button>
+      <button type="button" data-f="B">B급</button>
+      <button type="button" data-f="done">완료</button>
+    </div>
+  </div>
+  <form class="boardAdd" id="boardAdd">
+    <input id="postitIn" maxlength="500" placeholder="+ 메모 붙이기 (Enter)" autocomplete="off">
+    <input id="postitDue" maxlength="40" placeholder="기한 (예: 오늘 마감)" autocomplete="off" title="마감·기한 (선택)">
+    <span class="gradePick" id="gradePick" title="포스트잇 등급"><button type="button" data-g="A" class="on">A급</button><button type="button" data-g="B">B급</button></span><button type="submit">붙이기</button>
+  </form>
+  <div id="postits"></div>
+  <div class="boardFoot"><span id="statusText">내 AI 봇이 대화 속 잊지 말아야 할 일을 알아서 붙여 줍니다.</span><span id="connState"></span></div>
+</aside>
+<script src="/app.js"></script>
+</body>
+</html>
