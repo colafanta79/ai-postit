@@ -28,6 +28,13 @@ body{
 .boardAdd{display:flex;gap:6px;padding:0 18px 12px;flex-shrink:0;flex-wrap:wrap}
 .boardAdd input{flex:1;min-width:0;border:1px solid var(--line2);background:var(--surface2);color:var(--text);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;outline:none}
 .boardAdd input:focus{border-color:var(--accent)}
+.pasteBox{padding:0 18px 10px;flex-shrink:0;font-size:13px;color:var(--text)}
+.pasteBox summary{cursor:pointer;opacity:.75;padding:2px 0 6px}
+.pasteBox textarea{width:100%;box-sizing:border-box;border:1px solid var(--line2);background:var(--surface2);color:var(--text);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;resize:vertical}
+.pasteRow{display:flex;gap:8px;align-items:center;margin-top:6px}
+.pasteRow span{opacity:.8}
+#updBox{margin-left:auto;margin-right:8px;font-size:12px}
+#updBox button{border:1px solid var(--accent);background:transparent;color:var(--text);border-radius:8px;padding:3px 8px;font:inherit;font-size:12px;cursor:pointer}
 .boardAdd button{border:1px solid var(--line2);background:var(--surface2);color:var(--text2);border-radius:10px;padding:0 14px;cursor:pointer;font-size:13.5px}
 .boardAdd button:hover{background:var(--bg)}
 #postitIn{flex:1 1 100%}

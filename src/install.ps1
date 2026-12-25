@@ -1,4 +1,5 @@
-﻿# AI 포스트잇 설치 v2 (설치.bat 이 호출)
+﻿# AI 포스트잇 설치 v2.2 (설치.bat 이 호출, 자동 업데이트는 -Quiet 로 호출: 보드 창을 새로 열지 않고 서버만 켬)
+param([switch]$Quiet)
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $Src = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -15,7 +16,7 @@ if (-not (Test-Path -LiteralPath $Dest)) { New-Item -ItemType Directory -Path $D
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*TeamPostIt\postit_server.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 400
 
-$files = @('postit_server.ps1', 'launch.ps1', 'launch.vbs', 'autostart.vbs', 'index.html', 'app.css', 'app.js', 'postit.ico', 'uninstall.ps1', 'uninstall.bat', 'diagnose.ps1', '점검.bat', '사용법.txt', 'AI봇_연동지시문.txt')
+$files = @('postit_server.ps1', 'launch.ps1', 'launch.vbs', 'autostart.vbs', 'index.html', 'app.css', 'app.js', 'postit.ico', 'uninstall.ps1', 'uninstall.bat', 'diagnose.ps1', '점검.bat', '사용법.txt', 'AI봇_연동지시문.txt', 'api_spec.json', 'updater.ps1', 'update_config.json', 'update_pubkey.xml')
 foreach ($f in $files) {
   $s = Join-Path $Src $f
   if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $Dest $f) -Force }
@@ -74,4 +75,8 @@ Write-Host ' 메모 저장 위치:' $notes
 if ($portBusy) { Write-Host ' [주의] 포트 18791 을 다른 프로그램이 쓰고 있습니다. 점검.bat 을 실행해 확인하세요.' }
 Write-Host ''
 
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File (Join-Path $Dest 'launch.ps1')
+if ($Quiet) {
+  Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + (Join-Path $Dest 'postit_server.ps1') + '"'))
+} else {
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File (Join-Path $Dest 'launch.ps1')
+}

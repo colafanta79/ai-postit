@@ -31,7 +31,7 @@ results = []
 
 def start():
     global proc
-    env = dict(os.environ, TEAMPOSTIT_PORT=str(PORT), TEAMPOSTIT_DATA=DATA)
+    env = dict(os.environ, TEAMPOSTIT_PORT=str(PORT), TEAMPOSTIT_DATA=DATA, TEAMPOSTIT_TEST_HTTP="1")
     proc = subprocess.Popen([PWSH, "-NoProfile", "-File", os.path.join(APP, "postit_server.ps1")], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
@@ -84,7 +84,7 @@ def q(t):
 try:
     start()
     st, h = req("GET", "/api/health")
-    check("health v2", st == 200 and h.get("version") == "v2", h)
+    check("health v2.2", st == 200 and h.get("version") == "v2.2" and h.get("appVersion") == "2.2.0", h)
 
     # ---------- 한국어 기한 정규화 ----------
     cases = {
@@ -127,7 +127,7 @@ try:
     check("다른 일은 새로 추가", r.get("status") == "added" and len(notes()) == 2, r)
     st, r = req("POST", "/api/notes", {"text": "판매왕 업데이트 확인", "sourceBot": "숫자맨"})
     check("sourceBot 기록", r["note"].get("sourceBot") == "숫자맨", r)
-    st, r = req("POST", "/api/notes", {"text": "내일 곽미경 고객님 통화"})
+    st, r = req("POST", "/api/notes", {"text": "내일 홍길동 고객님 통화"})
     check("기한 칸이 비면 본문에서 기한 추출", r["note"].get("dueAt") != "" and r["note"]["due"].startswith("내일 ("), r)
     st, r = req("POST", "/api/notes", [{"text": "배열 메모 하나"}, {"text": "배열 메모 하나"}])
     sts = [x["status"] for x in r.get("results", [])]
@@ -135,15 +135,15 @@ try:
 
     # ---------- 완료 / 재부활 방지 ----------
     reset()
-    req("POST", "/api/notes", {"text": "김학성 대표님 CLE 53 보험 등록 마무리", "due": "오늘"})
-    st, r = req("POST", "/api/notes/resolve", {"match": "김학성 보험", "op": "done"})
+    req("POST", "/api/notes", {"text": "김예시 대표님 CLE 53 보험 등록 마무리", "due": "오늘"})
+    st, r = req("POST", "/api/notes/resolve", {"match": "김예시 보험", "op": "done"})
     check("내용으로 완료 처리(resolve)", st == 200 and r["note"]["done"] is True, r)
-    st, r = req("POST", "/api/notes", {"text": "김학성 대표님 CLE 53 보험·등록 마무리?"})
+    st, r = req("POST", "/api/notes", {"text": "김예시 대표님 CLE 53 보험·등록 마무리?"})
     check("완료된 메모 재전송 -> already_done", r.get("status") == "already_done", r)
     check("재부활 없음 (메모 1장, done 유지)", len(notes()) == 1 and notes()[0]["done"] is True, notes())
-    st, r = req("POST", "/api/notes", {"text": "김학성 대표님 CLE 53 보험 등록 마무리", "action": "reopen"})
+    st, r = req("POST", "/api/notes", {"text": "김예시 대표님 CLE 53 보험 등록 마무리", "action": "reopen"})
     check("action=reopen 이면 다시 붙임", r.get("status") == "merged" and r["note"]["done"] is False, r)
-    st, r = req("POST", "/api/notes", {"text": "김학성 대표 보험", "action": "done"})
+    st, r = req("POST", "/api/notes", {"text": "김예시 대표 보험", "action": "done"})
     check("POST action=done 으로 완료", r.get("status") == "done" and r["note"]["done"] is True, r)
     st, r = req("POST", "/api/notes", {"text": "전혀 다른 일", "action": "done"})
     check("없는 일 완료 요청 -> 404", st == 404, (st, r))
@@ -153,6 +153,115 @@ try:
     st, r = req("POST", "/api/notes/resolve", {"match": "박 고객", "op": "done"})
     check("완료 대상이 여러 개면 409 ambiguous", st == 409 and len(r.get("candidates", [])) == 2, (st, r))
     check("ambiguous 일 때 아무것도 완료 안 함", all(not n["done"] for n in notes()), notes())
+
+    # ---------- v2.1: 사람·차종·대수 구분, 새 기한 재등장, 낮은 확신 ----------
+    reset()
+    req("POST", "/api/notes", {"text": "홍길동 대표님 출고 잔금 확인", "priority": "A"})
+    st, r = req("POST", "/api/notes", {"text": "김예시 대표님 출고 잔금 확인", "priority": "A"})
+    check("v2.1 다른 고객은 글자가 비슷해도 새로 붙임", r.get("status") == "added" and len(notes()) == 2, r)
+    st, r = req("POST", "/api/notes", {"text": "홍길동 대표님 출고 잔금 체크"})
+    check("v2.1 같은 고객 같은 일은 duplicate", r.get("status") == "duplicate", r)
+    st, r = req("POST", "/api/notes", {"text": "홍길동고객님 출고 잔금 확인"})
+    check("v2.1 붙여 쓴 '이름고객님'도 같은 사람", r.get("status") == "duplicate", r)
+    reset()
+    req("POST", "/api/notes", {"text": "홍길동 고객님 GLC 300 견적 보내기"})
+    st, r = req("POST", "/api/notes", {"text": "홍길동 고객님 E300 견적 보내기"})
+    check("v2.1 차종이 다르면 다른 일", r.get("status") == "added", r)
+    st, r = req("POST", "/api/notes", {"text": "홍길동 고객님 GLC 견적 보내기"})
+    check("v2.1 트림 없는 같은 차종은 같은 일", r.get("status") == "duplicate", r)
+    reset()
+    req("POST", "/api/notes", {"text": "예시상사 GLC 2대 출고 잔금"})
+    st, r = req("POST", "/api/notes", {"text": "예시상사 GLC 3대 출고 잔금"})
+    check("v2.1 대수가 다르면 다른 일", r.get("status") == "added", r)
+    reset()
+    req("POST", "/api/notes", {"text": "예시상사 대표님 통화"})
+    st, r = req("POST", "/api/notes", {"text": "예시상사 대표님 방문"})
+    check("v2.1 같은 사람이라도 할 일이 다르면 따로(통화/방문)", r.get("status") == "added", r)
+    req("POST", "/api/notes", {"text": "홍길동 대표님 출고 일정 확인"})
+    st, r = req("POST", "/api/notes", {"text": "홍길동 대표님 출고 잔금 확인"})
+    check("v2.1 출고 일정/출고 잔금은 따로", r.get("status") == "added", r)
+    st, r = req("POST", "/api/notes", {"text": "예시상사 대표님 통화 후 견적 정리"})
+    check("v2.1 같은 사람 같은 일에 보충이 붙으면 duplicate", r.get("status") == "duplicate", r)
+    reset()
+    st, r = req("POST", "/api/notes", {"text": "등급 안 적은 봇 메모"})
+    check("v2.1 등급 없으면 B", r["note"]["priority"] == "B", r)
+    st, r = req("POST", "/api/notes", {"text": "긴급 등급 메모", "priority": "긴급"})
+    check("v2.1 '긴급'은 A", r["note"]["priority"] == "A", r)
+    reset()
+    req("POST", "/api/notes", {"text": "홍길동 고객님 통화", "due": "오늘"})
+    req("POST", "/api/notes/resolve", {"match": "홍길동 통화", "op": "done"})
+    st, r = req("POST", "/api/notes", {"text": "홍길동 고객님 통화", "due": "다음주 화요일"})
+    check("v2.1 끝낸 일이라도 뒤의 새 기한이면 새로 붙임", r.get("status") == "added" and len(notes()) == 2, r)
+    st, r = req("POST", "/api/notes", {"text": "홍길동 고객님 통화"})
+    check("v2.1 기한 없이 다시 오면 진행 중 메모와 duplicate", r.get("status") == "duplicate", r)
+    reset()
+    req("POST", "/api/notes", {"text": "홍길동 대표님 출고 잔금 확인"})
+    st, r = req("POST", "/api/notes/resolve", {"match": "김예시님 잔금", "op": "done"})
+    check("v2.1 다른 고객 이름으로는 완료 안 됨", st in (404, 409) and all(not n["done"] for n in notes()), (st, r))
+    reset()
+    req("POST", "/api/notes", {"text": "판매왕 업데이트 배포 승인 대기"})
+    st, r = req("POST", "/api/notes/resolve", {"match": "판매왕 업데이트 끝났어", "op": "done"})
+    check("v2.1 확신 낮으면 409 unsure, 아무것도 안 바꿈", st == 409 and r.get("status") == "unsure", (st, r))
+    check("v2.1 unsure 뒤 메모 그대로", all(not n["done"] for n in notes()), notes())
+    st, r = req("GET", f"/api/parse-due?base={BASE}&text={q('2시간 뒤')}")
+    check("v2.1 'N시간 뒤'는 02:00 으로 안 봄", r.get("dueAt") != "2026-12-25 02:00", r)
+    st, r = req("GET", f"/api/parse-due?base={BASE}&text={q('다다음주')}")
+    check("v2.1 '다다음주' -> 2027-01-10", r.get("dueAt") == "2027-01-10", r)
+    st, r = req("GET", "/api/spec")
+    check("v2.1 /api/spec 자기설명", st == 200 and isinstance(r, dict) and r.get("version") in ("v2.1", "v2.2") and len(r.get("endpoints", [])) >= 5, r if st != 200 else "")
+    # 대기열: 읽지 못한 줄은 inbox_failed 로 남김
+    reset()
+    with open(os.path.join(DATA, "inbox.jsonl"), "w", encoding="utf-8") as fh:
+        fh.write('{"text":"대기열 정상 줄","source":"ai"}\n{깨진 줄\n')
+    t = [n["text"] for n in notes()]
+    check("v2.1 대기열 정상 줄은 병합", "대기열 정상 줄" in t, t)
+    check("v2.1 깨진 줄은 inbox_failed 에 보관", any(f.startswith("inbox_failed_") for f in os.listdir(DATA)), os.listdir(DATA))
+
+    # ---------- v2.2 자동 업데이트(확인·서명·해시) ----------
+    # 배포본 update_config.json 에는 주소가 들어 있으므로, 주소가 없을 때 꺼지는지는 설정 파일을 잠시 치우고 확인한다.
+    _cfg = os.path.join(APP, "update_config.json")
+    _cfg_bak = _cfg + ".bak"
+    if os.path.exists(_cfg):
+        os.replace(_cfg, _cfg_bak)
+    st, r = req("GET", "/api/update/check?force=1")
+    check("v2.2 주소 설정 전에는 업데이트 꺼짐", st == 200 and r.get("configured") is False and r.get("available") is False, r)
+    if os.path.exists(_cfg_bak):
+        os.replace(_cfg_bak, _cfg)
+    st, r = req("POST", "/api/update/apply", {})
+    check("v2.2 화면 버튼 표시 없는 설치 요청은 403", st == 403, (st, r))
+    import http.server, threading, functools, hashlib, base64
+    UPD = os.path.join(WORK, "updsrv"); os.makedirs(UPD, exist_ok=True)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=UPD))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    UP = f"http://127.0.0.1:{srv.server_address[1]}"
+    def ps(cmd):
+        return subprocess.run([PWSH, "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=60).stdout.strip()
+    priv = os.path.join(WORK, "priv.xml"); pub = os.path.join(APP, "update_pubkey.xml")
+    ps(f"$r=[System.Security.Cryptography.RSA]::Create(); $r.KeySize=2048; [IO.File]::WriteAllText('{priv}',$r.ToXmlString($true)); [IO.File]::WriteAllText('{pub}',$r.ToXmlString($false))")
+    def sign(path):
+        return ps(f"$r=[System.Security.Cryptography.RSA]::Create(); $r.FromXmlString([IO.File]::ReadAllText('{priv}')); [Convert]::ToBase64String($r.SignData([IO.File]::ReadAllBytes('{path}'),[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1))")
+    zb = b"PK\x05\x06" + b"\x00" * 18  # 빈 zip
+    open(os.path.join(UPD, "pkg.zip"), "wb").write(zb)
+    def publish(sha):
+        m = {"app": "TeamPostIt", "version": "9.9.9", "zip_url": UP + "/pkg.zip", "sha256": sha, "size": len(zb), "notes": "시험용"}
+        mp = os.path.join(UPD, "update.json"); open(mp, "w", encoding="utf-8").write(json.dumps(m, ensure_ascii=False))
+        open(os.path.join(UPD, "update.json.sig"), "w").write(sign(mp))
+    json.dump({"manifest_url": UP + "/update.json", "signature_url": UP + "/update.json.sig", "check_hours": 6}, open(os.path.join(APP, "update_config.json"), "w"))
+    publish("0" * 64)
+    st, r = req("GET", "/api/update/check?force=1")
+    check("v2.2 서명 맞는 새 버전 알림", st == 200 and r.get("ok") is True and r.get("available") is True and r.get("latest") == "9.9.9", r)
+    st, r = req("POST", "/api/update/apply", {}, headers={"X-PostIt-UI": "1"})
+    check("v2.2 zip 해시가 다르면 설치 안 함(bad_hash)", st == 409 and r.get("reason") == "bad_hash", (st, r))
+    mp = os.path.join(UPD, "update.json"); t = open(mp, encoding="utf-8").read().replace("9.9.9", "9.9.8"); open(mp, "w", encoding="utf-8").write(t)
+    st, r = req("GET", "/api/update/check?force=1")
+    check("v2.2 서명 뒤 바뀐 update.json 은 거부(bad_signature)", r.get("ok") is False and r.get("reason") == "bad_signature" and r.get("available") is False, r)
+    st, r = req("POST", "/api/update/apply", {}, headers={"X-PostIt-UI": "1"})
+    check("v2.2 서명 틀리면 설치 안 함", st == 409 and r.get("reason") == "bad_signature", (st, r))
+    open(pub, "w").write(open(priv).read())
+    st, r = req("GET", "/api/update/check?force=1")
+    check("v2.2 공개키 자리에 개인키가 있으면 쓰지 않음", r.get("reason") == "no_public_key", r)
+    os.remove(pub); os.remove(os.path.join(APP, "update_config.json"))
+    srv.shutdown()
 
     # ---------- 화면에서 직접 붙이기 ----------
     reset()

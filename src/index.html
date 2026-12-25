@@ -24,8 +24,13 @@
     <input id="postitDue" maxlength="40" placeholder="기한 (예: 오늘 마감)" autocomplete="off" title="마감·기한 (선택)">
     <span class="gradePick" id="gradePick" title="포스트잇 등급"><button type="button" data-g="A" class="on">A급</button><button type="button" data-g="B">B급</button></span><button type="submit">붙이기</button>
   </form>
+  <details class="pasteBox" id="pasteBox">
+    <summary>봇 답변 붙여넣기</summary>
+    <textarea id="pasteIn" rows="3" maxlength="20000" placeholder="AI 봇 답변 속 [포스트잇] 줄을 그대로 붙여 넣으세요 (예: [포스트잇] 홍길동 고객님 통화 | 견적 설명 | 내일 10시 | A)"></textarea>
+    <div class="pasteRow"><button type="button" id="pasteGo">포스트잇에 넣기</button><span id="pasteMsg"></span></div>
+  </details>
   <div id="postits"></div>
-  <div class="boardFoot"><span id="statusText">내 AI 봇이 대화 속 잊지 말아야 할 일을 알아서 붙여 줍니다.</span><span id="connState"></span></div>
+  <div class="boardFoot"><span id="statusText">내 AI 봇이 대화 속 잊지 말아야 할 일을 알아서 붙여 줍니다.</span><span id="updBox"></span><span id="connState"></span></div>
 </aside>
 <script src="/app.js"></script>
 </body>

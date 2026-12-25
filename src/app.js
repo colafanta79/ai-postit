@@ -172,8 +172,14 @@
       if (!doneList.length) return empty('완료해서 떼어 둔 포스트잇이 없어요.');
       return group('pgroupDone', '완료', doneList.slice().reverse());
     }
-    const A = active.filter((n) => prio(n) === 'A');
-    const B = active.filter((n) => prio(n) === 'B');
+    // v2.1: 기한 지남 → 오늘 → 가까운 기한 → 기한 없음(붙인 순서) 순으로
+    const byDue = (a, b) => {
+      const x = a.dueAt ? String(a.dueAt) : '9999', y = b.dueAt ? String(b.dueAt) : '9999';
+      if (x !== y) return x < y ? -1 : 1;
+      return String(a.createdAt || '') < String(b.createdAt || '') ? -1 : 1;
+    };
+    const A = active.filter((n) => prio(n) === 'A').sort(byDue);
+    const B = active.filter((n) => prio(n) === 'B').sort(byDue);
     if (FILTER === 'A') { if (!A.length) return empty('붙은 A급 포스트잇이 없어요.'); return group('pgroupA', '', A); }
     if (FILTER === 'B') { if (!B.length) return empty('붙은 B급 포스트잇이 없어요.'); return group('pgroupB', 'B급', B); }
     if (!active.length) return empty('아직 붙은 포스트잇이 없어요. 위에 메모를 적어 붙이거나, 내 AI 봇에게 잊지 말아야 할 일을 붙여 달라고 하세요.');
@@ -209,6 +215,89 @@
       SIG = ''; await poll(true);
     } catch (err) { actionFailed('붙이지 못했어요 · 다시 시도해 주세요'); }
   };
+
+  /* v2.1: 로컬 주소에 못 닿는 웹 봇용. 봇 답변의 [포스트잇] 줄을 붙여 넣으면 서버의 같은 판단(중복·기한·완료)으로 들어간다.
+     [포스트잇] 주제 | 보충 | 기한 | A    /  [포스트잇 완료] 주제  /  한 줄 JSON {"text":...} */
+  function parsePaste(txt) {
+    const adds = [], dones = [];
+    String(txt || '').split(/\r?\n/).forEach((ln) => {
+      const t = ln.trim(); if (!t) return;
+      let m = t.match(/^\[포스트잇\s*(완료|끝)\]\s*(.+)$/);
+      if (m) { dones.push(m[2].split('|')[0].trim()); return; }
+      m = t.match(/^\[포스트잇\]\s*(.+)$/);
+      if (m) {
+        const p = m[1].split('|').map((x) => x.trim());
+        if (!p[0]) return;
+        const body = { text: p[1] ? p[0] + '\n' + p[1] : p[0], source: 'ai', sourceBot: '붙여넣기' };
+        if (p[2]) body.due = p[2];
+        if (p[3]) body.priority = p[3];
+        adds.push(body); return;
+      }
+      if (t.charAt(0) === '{') { try { const o = JSON.parse(t); if (o && typeof o === 'object' && (o.text || o.content)) adds.push(Object.assign({ source: 'ai', sourceBot: '붙여넣기' }, o)); } catch (e) { /* 무시 */ } }
+    });
+    return { adds, dones };
+  }
+  $('pasteGo').onclick = async () => {
+    const { adds, dones } = parsePaste($('pasteIn').value);
+    const msg = $('pasteMsg');
+    if (!adds.length && !dones.length) { msg.textContent = '[포스트잇] 줄을 찾지 못했어요'; return; }
+    const cnt = { added: 0, merged: 0, duplicate: 0, already_done: 0, done: 0, check: 0, fail: 0 };
+    try {
+      if (adds.length) {
+        const r = await api('POST', '/api/notes', adds);
+        (r.results || []).forEach((x) => { if (cnt[x.status] != null) cnt[x.status]++; });
+      }
+    } catch (e) { cnt.fail += adds.length; }
+    for (const d of dones) {
+      try {
+        const r = await fetch('/api/notes/resolve', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ match: d, op: 'done' }) });
+        if (r.ok) cnt.done++; else if (r.status === 409) cnt.check++; else cnt.fail++;
+      } catch (e) { cnt.fail++; }
+    }
+    const parts = [];
+    if (cnt.added) parts.push('새로 ' + cnt.added + '장');
+    if (cnt.merged) parts.push('갱신 ' + cnt.merged + '장');
+    if (cnt.duplicate) parts.push('이미 있음 ' + cnt.duplicate + '장');
+    if (cnt.already_done) parts.push('이미 끝낸 일 ' + cnt.already_done + '장');
+    if (cnt.done) parts.push('완료 ' + cnt.done + '장');
+    if (cnt.check) parts.push('어느 메모인지 확인 필요 ' + cnt.check + '건');
+    if (cnt.fail) parts.push('못 넣음 ' + cnt.fail + '건');
+    msg.textContent = parts.join(' · ');
+    if (!cnt.fail && !cnt.check) $('pasteIn').value = '';
+    SIG = ''; await poll(true);
+  };
+
+  /* v2.2: 새 버전 알림. 확인은 자동, 설치는 버튼을 눌렀을 때만. 메모는 그대로 남는다. */
+  async function checkUpdate() {
+    try {
+      const r = await api('GET', '/api/update/check');
+      const box = $('updBox'); box.replaceChildren();
+      if (r && r.available) {
+        const b = document.createElement('button'); b.type = 'button';
+        b.textContent = '새 버전 ' + r.latest + ' 업데이트'; b.title = r.notes || '';
+        b.onclick = applyUpdate; box.appendChild(b);
+      }
+    } catch (e) { /* 알림만 못 띄움 */ }
+  }
+  async function applyUpdate() {
+    if (!confirm('새 버전으로 업데이트할까요? 메모는 그대로 남아요.')) return;
+    const box = $('updBox'); box.textContent = '업데이트 중…';
+    try {
+      const r = await fetch('/api/update/apply', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-PostIt-UI': '1' }, body: '{}' });
+      const j = await r.json();
+      if (!j.ok) { box.textContent = '업데이트하지 못했어요 (' + (j.reason || '오류') + ')'; return; }
+      for (let i = 0; i < 60; i++) {
+        await new Promise((s) => setTimeout(s, 1000));
+        try { const h = await api('GET', '/api/health'); if (h && h.appVersion === j.to) { location.reload(); return; } } catch (e) { /* 다시 켜지는 중 */ }
+      }
+      try {
+        const st = await api('GET', '/api/update/status');
+        box.textContent = st.last && st.last.ok === false ? '업데이트하지 못해서 이전 버전으로 돌아갔어요' : '업데이트 확인이 늦어지고 있어요';
+      } catch (e) { box.textContent = '업데이트 확인이 늦어지고 있어요'; }
+    } catch (e) { box.textContent = '업데이트하지 못했어요'; }
+  }
+  checkUpdate();
+  setInterval(checkUpdate, 6 * 3600 * 1000);
 
   poll(true);
   setInterval(() => { if (!document.hidden) poll(); }, 3000);

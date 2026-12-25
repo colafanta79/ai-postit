@@ -1,3 +1,7 @@
+release/
+*private*.xml
+__pycache__/
 tools/pwsh/
 *.tgz
-__pycache__/
+buksan/
+docs/
